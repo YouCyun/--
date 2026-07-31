@@ -5,6 +5,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiMakerModule } from './aimaker/aimaker.module';
+import { UploadModule } from './upload/upload.module';
 import { Project, ProjectVersion, UserMapping } from './database/entities';
 
 /**
@@ -42,6 +43,7 @@ const DB_ENABLED = process.env.DB_TYPE !== 'disabled';
             }),
           }),
           AiMakerModule.forRoot(),
+          UploadModule,
         ]
       : [AiMakerModule.forRoot()]),
   ],

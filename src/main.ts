@@ -1,11 +1,13 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { join } from 'path';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   // --------------------------------------------------
   // CORS：允許前端跨域存取（開發環境開放所有來源）
@@ -27,6 +29,13 @@ async function bootstrap() {
       transform: true,
     }),
   );
+
+  // --------------------------------------------------
+  // 靜態檔案：讓 /uploads 可直接訪問
+  // --------------------------------------------------
+  app.useStaticAssets(join(__dirname, '..', 'uploads'), {
+    prefix: '/uploads/',
+  });
 
   // --------------------------------------------------
   // Swagger / OpenAPI 文件設定

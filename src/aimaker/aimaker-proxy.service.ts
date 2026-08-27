@@ -84,12 +84,28 @@ export class AiMakerProxyService {
    *
    * @param versionId  AIMaker 端的版本 ID（externalVersionId）
    */
-  async getClassApByVersion(versionId: number | string, sessionToken?: string): Promise<AiMakerClassApDto> {
-    const metrics = await this.makeAuthenticatedRequest<Record<string, AiMakerClassMetricDto>>({
-      method: 'GET',
-      url: `${this.baseUrl}/api/versions/${encodeURIComponent(versionId)}/reports/all-class-AP`,
-    }, sessionToken);
-    return { metrics };
+  async getClassApByVersion(versionId: number | string, sessionToken?: string): Promise<AiMakerClassApDto | { statusCode: number; message: string; data: null }> {
+    try {
+      const metrics = await this.makeAuthenticatedRequest<Record<string, AiMakerClassMetricDto>>({
+        method: 'GET',
+        url: `${this.baseUrl}/api/versions/${encodeURIComponent(versionId)}/reports/all-class-AP`,
+      }, sessionToken);
+      return { metrics };
+    } catch (error) {
+      // If upstream returned 404, treat as expected: some models (e.g. YOLOv8) don't produce this report
+      if (error instanceof HttpException && typeof (error as HttpException).getStatus === 'function') {
+        const status = (error as HttpException).getStatus();
+        if (status === HttpStatus.NOT_FOUND) {
+          return {
+            statusCode: 200,
+            message: '此模型未產出 all-class-ap 報告',
+            data: null,
+          };
+        }
+      }
+      // otherwise rethrow to be handled by higher layer
+      throw error;
+    }
   }
 
   // ----------------------------------------------------------------

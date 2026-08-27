@@ -22,6 +22,14 @@ export class ProjectVersion {
   aimakerVersionId!: number;
 
   @Column({
+    name: 'aimaker_version_number',
+    type: 'int',
+    nullable: true,
+    comment: 'AIMaker 版本編號 (例如 1,2,3)',
+  })
+  aimakerVersionNumber?: number | null;
+
+  @Column({
     name: 'class_data',
     type: 'jsonb',
     nullable: true,

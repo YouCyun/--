@@ -76,11 +76,11 @@ export class AiMakerController {
   @Get('versions/:versionId/reports/all-class-ap')
   @ApiOperation({ summary: '取得指定版本所有類別 AP 指標' })
   @ApiHeader({ name: 'x-aimaker-session', required: true })
-  @ApiResponse({ status: 200, type: AiMakerClassApDto })
+  @ApiResponse({ status: 200 })
   async getClassReport(
     @Headers('x-aimaker-session') sessionToken: string,
     @Param('versionId', ParseIntPipe) versionId: number,
-  ): Promise<AiMakerClassApDto> {
+  ): Promise<any> {
     return this.proxyService.getClassApByVersion(versionId, sessionToken);
   }
 

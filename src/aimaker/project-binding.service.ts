@@ -66,6 +66,7 @@ export class ProjectBindingService {
           name: dto.platformProjectName,
           aimakerUserId: dto.aimakerUserId,
           aimakerProjectId: dto.aimakerProjectId,
+          aimakerProjectName: dto.aimakerProjectName,
         }),
       );
     }
@@ -73,6 +74,7 @@ export class ProjectBindingService {
     const savedVersion = await this.projectVersionRepo!.save(
       this.projectVersionRepo!.create({
         aimakerVersionId: dto.aimakerVersionId,
+        aimakerVersionNumber: dto.aimakerVersionNumber,
         classData: null,
         stepData: null,
         flowData: {},
@@ -84,7 +86,7 @@ export class ProjectBindingService {
       dto.aimakerVersionId,
       sessionToken,
     );
-    const classCount = Object.keys(classReport.metrics).length;
+    const classCount = classReport && 'metrics' in classReport && classReport.metrics ? Object.keys(classReport.metrics).length : 0;
 
     return {
       projectId: project.id,
@@ -118,6 +120,7 @@ export class ProjectBindingService {
     Array<{
       id: number;
       aimakerVersionId: number;
+      aimakerVersionNumber?: number | null;
       classData: Record<string, any> | null;
       stepData: Record<string, any> | null;
       flowData: Record<string, any>;
@@ -130,7 +133,7 @@ export class ProjectBindingService {
     return this.projectVersionRepo!.find({
       where: { project: { id: projectId } },
       order: { createdAt: 'DESC' },
-      select: ['id', 'aimakerVersionId', 'classData', 'stepData', 'flowData', 'createdAt', 'updatedAt'],
+      select: ['id', 'aimakerVersionId', 'aimakerVersionNumber', 'classData', 'stepData', 'flowData', 'createdAt', 'updatedAt'],
     });
   }
 

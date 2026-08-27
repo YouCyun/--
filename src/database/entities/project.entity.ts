@@ -30,10 +30,18 @@ export class Project {
   @Column({
     name: 'aimaker_project_id',
     type: 'int',
-    unique: true,
     comment: 'AIMaker 專案 ID',
   })
   aimakerProjectId!: number;
+
+  @Column({
+    name: 'aimaker_project_name',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    comment: 'AIMaker 專案原始名稱',
+  })
+  aimakerProjectName?: string | null;
 
   @CreateDateColumn({
     name: 'created_at',

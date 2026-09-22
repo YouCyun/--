@@ -12,7 +12,11 @@ import type { AxiosError, AxiosRequestConfig } from 'axios';
 import { AiMakerAuthService } from './aimaker-auth.service';
 import { AiMakerProjectDto } from './dto/aimaker-project.dto';
 import { AiMakerVersionDto } from './dto/aimaker-version.dto';
-import { AiMakerClassApDto, AiMakerClassMetricDto } from './dto/aimaker-class-ap.dto';
+
+export interface AiMakerDataInfoResponse {
+  classDistribution?: Record<string, number>;
+  [key: string]: unknown;
+}
 
 /**
  * AiMakerProxyService
@@ -27,7 +31,7 @@ import { AiMakerClassApDto, AiMakerClassMetricDto } from './dto/aimaker-class-ap
  * 對外暴露的方法對應 AIMaker API：
  *   - getProjects()            → GET /api/projects?taskType=Object+Detection
  *   - getVersionsByProject()   → GET /api/projects/:projectId/versions
- *   - getClassApByVersion()    → GET /api/versions/:versionId/reports/all-class-AP
+ *   - getDataInfoByVersion()   → GET /api/versions/:versionId/reports/data-info
  */
 @Injectable()
 export class AiMakerProxyService {
@@ -79,33 +83,17 @@ export class AiMakerProxyService {
   }
 
   /**
-   * 取得特定版本的所有類別 AP 指標
-   * 對應：GET /api/versions/:versionId/reports/all-class-AP
-   *
-   * @param versionId  AIMaker 端的版本 ID（externalVersionId）
+   * 取得特定版本的資料資訊，包含模型類別分布。
+   * 對應：GET /api/versions/:versionId/reports/data-info
    */
-  async getClassApByVersion(versionId: number | string, sessionToken?: string): Promise<AiMakerClassApDto | { statusCode: number; message: string; data: null }> {
-    try {
-      const metrics = await this.makeAuthenticatedRequest<Record<string, AiMakerClassMetricDto>>({
-        method: 'GET',
-        url: `${this.baseUrl}/api/versions/${encodeURIComponent(versionId)}/reports/all-class-AP`,
-      }, sessionToken);
-      return { metrics };
-    } catch (error) {
-      // If upstream returned 404, treat as expected: some models (e.g. YOLOv8) don't produce this report
-      if (error instanceof HttpException && typeof (error as HttpException).getStatus === 'function') {
-        const status = (error as HttpException).getStatus();
-        if (status === HttpStatus.NOT_FOUND) {
-          return {
-            statusCode: 200,
-            message: '此模型未產出 all-class-ap 報告',
-            data: null,
-          };
-        }
-      }
-      // otherwise rethrow to be handled by higher layer
-      throw error;
-    }
+  async getDataInfoByVersion(
+    versionId: number | string,
+    sessionToken?: string,
+  ): Promise<AiMakerDataInfoResponse> {
+    return this.makeAuthenticatedRequest<AiMakerDataInfoResponse>({
+      method: 'GET',
+      url: `${this.baseUrl}/api/versions/${encodeURIComponent(versionId)}/reports/data-info`,
+    }, sessionToken);
   }
 
   // ----------------------------------------------------------------

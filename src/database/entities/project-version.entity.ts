@@ -39,6 +39,15 @@ export class ProjectVersion {
   classData!: Record<string, any> | null;
 
   @Column({
+    name: 'class_data_filename',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    comment: '類別資料 JSON 檔案名稱',
+  })
+  classDataFilename!: string | null;
+
+  @Column({
     name: 'step_data',
     type: 'jsonb',
     nullable: true,

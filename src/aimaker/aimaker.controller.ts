@@ -24,7 +24,6 @@ import { AiMakerLoginResponseDto } from './dto/aimaker-login-response.dto';
 import { AiMakerProjectQueryDto } from './dto/aimaker-project-query.dto';
 import { AiMakerProjectDto } from './dto/aimaker-project.dto';
 import { AiMakerVersionDto } from './dto/aimaker-version.dto';
-import { AiMakerClassApDto } from './dto/aimaker-class-ap.dto';
 import { CreatePlatformProjectBindingDto } from './dto/create-platform-project-binding.dto';
 import { UpdateProjectVersionFileDto } from './dto/update-project-version-file.dto';
 import { UpdateProjectVersionFlowDto } from './dto/update-project-version-flow.dto';
@@ -73,15 +72,29 @@ export class AiMakerController {
     return this.proxyService.getVersionsByProject(projectId, sessionToken);
   }
 
-  @Get('versions/:versionId/reports/all-class-ap')
-  @ApiOperation({ summary: '取得指定版本所有類別 AP 指標' })
+  @Get('versions/:versionId/reports/data-info')
+  @ApiOperation({ summary: '取得指定版本模型類別清單' })
   @ApiHeader({ name: 'x-aimaker-session', required: true })
-  @ApiResponse({ status: 200 })
+  @ApiResponse({
+    status: 200,
+    schema: {
+      example: {
+        statusCode: 200,
+        data: {
+          classes: ['cable+sensor', 'cable', 'PCB'],
+          filename: 'stored-data-info.json',
+        },
+      },
+    },
+  })
   async getClassReport(
     @Headers('x-aimaker-session') sessionToken: string,
     @Param('versionId', ParseIntPipe) versionId: number,
-  ): Promise<any> {
-    return this.proxyService.getClassApByVersion(versionId, sessionToken);
+  ): Promise<{
+    statusCode: 200;
+    data: { classes: string[]; filename: string };
+  }> {
+    return this.bindingService.getVersionClasses(versionId, sessionToken);
   }
 
   @Post('platform-projects/bind')

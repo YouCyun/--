@@ -6,8 +6,11 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { promises as fs } from 'fs';
+import { join } from 'path';
+import { randomUUID } from 'crypto';
 import { Project, ProjectVersion } from '../database/entities';
-import { AiMakerProxyService } from './aimaker-proxy.service';
+import { AiMakerDataInfoResponse, AiMakerProxyService } from './aimaker-proxy.service';
 import { CreatePlatformProjectBindingDto } from './dto/create-platform-project-binding.dto';
 
 @Injectable()
@@ -35,6 +38,7 @@ export class ProjectBindingService {
     aimakerProjectId: number;
     aimakerVersionId: number;
     classCount: number;
+    classDataFilename: string;
   }> {
     this.ensureDatabaseReady();
 
@@ -56,20 +60,14 @@ export class ProjectBindingService {
       throw new NotFoundException(`AIMaker version ${dto.aimakerVersionId} not found`);
     }
 
-    let project = await this.projectRepo!.findOne({
-      where: { aimakerProjectId: dto.aimakerProjectId },
-    });
-
-    if (!project) {
-      project = await this.projectRepo!.save(
-        this.projectRepo!.create({
-          name: dto.platformProjectName,
-          aimakerUserId: dto.aimakerUserId,
-          aimakerProjectId: dto.aimakerProjectId,
-          aimakerProjectName: dto.aimakerProjectName,
-        }),
-      );
-    }
+    const project = await this.projectRepo!.save(
+      this.projectRepo!.create({
+        name: dto.platformProjectName,
+        aimakerUserId: dto.aimakerUserId,
+        aimakerProjectId: dto.aimakerProjectId,
+        aimakerProjectName: dto.aimakerProjectName,
+      }),
+    );
 
     const savedVersion = await this.projectVersionRepo!.save(
       this.projectVersionRepo!.create({
@@ -82,11 +80,12 @@ export class ProjectBindingService {
       }),
     );
 
-    const classReport = await this.aiMakerProxyService.getClassApByVersion(
+    const dataInfo = await this.aiMakerProxyService.getDataInfoByVersion(
       dto.aimakerVersionId,
       sessionToken,
     );
-    const classCount = classReport && 'metrics' in classReport && classReport.metrics ? Object.keys(classReport.metrics).length : 0;
+    const classDataFilename = await this.persistClassData(savedVersion, dataInfo);
+    const classCount = Object.keys(dataInfo.classDistribution ?? {}).length;
 
     return {
       projectId: project.id,
@@ -94,7 +93,61 @@ export class ProjectBindingService {
       aimakerProjectId: targetProject.id,
       aimakerVersionId: targetVersion.id,
       classCount,
+      classDataFilename,
     };
+  }
+
+  async getVersionClasses(
+    versionId: number,
+    sessionToken: string,
+  ): Promise<{
+    statusCode: 200;
+    data: { classes: string[]; filename: string };
+  }> {
+    this.ensureDatabaseReady();
+
+    const version = await this.projectVersionRepo!.findOne({
+      where: { aimakerVersionId: versionId },
+      order: { createdAt: 'DESC' },
+    });
+    if (!version) {
+      throw new NotFoundException(`ProjectVersion ${versionId} not found`);
+    }
+
+    const dataInfo = await this.aiMakerProxyService.getDataInfoByVersion(
+      version.aimakerVersionId,
+      sessionToken,
+    );
+    const filename = await this.persistClassData(version, dataInfo);
+
+    return {
+      statusCode: 200,
+      data: {
+        classes: Object.keys(dataInfo.classDistribution ?? {}),
+        filename,
+      },
+    };
+  }
+
+  private async persistClassData(
+    version: ProjectVersion,
+    dataInfo: AiMakerDataInfoResponse,
+  ): Promise<string> {
+    const uploadDirectory = join(process.cwd(), 'uploads');
+    await fs.mkdir(uploadDirectory, { recursive: true });
+
+    const filename = `${randomUUID()}.json`;
+    await fs.writeFile(
+      join(uploadDirectory, filename),
+      JSON.stringify(dataInfo, null, 2),
+      'utf8',
+    );
+
+    version.classData = dataInfo;
+    version.classDataFilename = filename;
+    await this.projectVersionRepo!.save(version);
+
+    return filename;
   }
 
   async listProjectsByUser(userId: number): Promise<
@@ -103,6 +156,7 @@ export class ProjectBindingService {
       name: string;
       aimakerUserId: number;
       aimakerProjectId: number;
+      aimakerProjectName?: string | null;
       createdAt: Date;
       updatedAt: Date;
     }>
@@ -112,7 +166,7 @@ export class ProjectBindingService {
     return this.projectRepo!.find({
       where: { aimakerUserId: userId },
       order: { createdAt: 'DESC' },
-      select: ['id', 'name', 'aimakerUserId', 'aimakerProjectId', 'createdAt', 'updatedAt'],
+      select: ['id', 'name', 'aimakerUserId', 'aimakerProjectId', 'aimakerProjectName', 'createdAt', 'updatedAt'],
     });
   }
 
@@ -121,6 +175,7 @@ export class ProjectBindingService {
       id: number;
       aimakerVersionId: number;
       aimakerVersionNumber?: number | null;
+      classDataFilename?: string | null;
       classData: Record<string, any> | null;
       stepData: Record<string, any> | null;
       flowData: Record<string, any>;
@@ -133,7 +188,7 @@ export class ProjectBindingService {
     return this.projectVersionRepo!.find({
       where: { project: { id: projectId } },
       order: { createdAt: 'DESC' },
-      select: ['id', 'aimakerVersionId', 'aimakerVersionNumber', 'classData', 'stepData', 'flowData', 'createdAt', 'updatedAt'],
+      select: ['id', 'aimakerVersionId', 'aimakerVersionNumber', 'classDataFilename', 'classData', 'stepData', 'flowData', 'createdAt', 'updatedAt'],
     });
   }
 
